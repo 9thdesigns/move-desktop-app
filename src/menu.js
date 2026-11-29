@@ -8,7 +8,7 @@ const { Menu, app } = require('electron');
 const { APP_NAME, HELP_URL, RELEASES_URL } = require('./config');
 const { shortcutMap } = require('./shortcuts');
 
-function build({ getWindow, goHome, openInApp, openExternal, search, checkForUpdates }) {
+function build({ getWindow, goHome, openInApp, openExternal, search, checkForUpdates, nudgeEnabled = () => true, setNudgeEnabled = () => {} }) {
   const isMac = process.platform === 'darwin';
   const keys = shortcutMap(process.platform);
   // A second binding for an item: hidden, but its accelerator still fires.
@@ -20,6 +20,13 @@ function build({ getWindow, goHome, openInApp, openExternal, search, checkForUpd
   };
 
   const checkForUpdatesItem = { label: 'Check for Updates…', click: () => checkForUpdates() };
+  // Off switch for the icon wiggle / taskbar flash on a new message (src/attention.js).
+  const nudgeItem = {
+    label: 'Nudge Icon on New Messages',
+    type: 'checkbox',
+    checked: Boolean(nudgeEnabled()),
+    click: (item) => setNudgeEnabled(item.checked),
+  };
 
   const template = [
     ...(isMac
@@ -31,6 +38,7 @@ function build({ getWindow, goHome, openInApp, openExternal, search, checkForUpd
               checkForUpdatesItem,
               { type: 'separator' },
               { label: 'Settings…', accelerator: keys.settings.accelerator, click: () => openInApp(keys.settings.path) },
+              nudgeItem,
               { type: 'separator' },
               { role: 'services' },
               { type: 'separator' },
@@ -54,7 +62,7 @@ function build({ getWindow, goHome, openInApp, openExternal, search, checkForUpd
         { type: 'separator' },
         ...(isMac
           ? []
-          : [{ label: 'Settings', accelerator: keys.settings.accelerator, click: () => openInApp(keys.settings.path) }, { type: 'separator' }]),
+          : [{ label: 'Settings', accelerator: keys.settings.accelerator, click: () => openInApp(keys.settings.path) }, nudgeItem, { type: 'separator' }]),
         isMac ? { role: 'close' } : { role: 'quit' },
       ],
     },

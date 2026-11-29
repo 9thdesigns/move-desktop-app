@@ -11,7 +11,10 @@
 //   window.moveDesktop.openExternal(url)    – open an http(s) URL in the system browser
 //   window.moveDesktop.setTitleBarOverlay({ color, symbolColor })
 //                                           – recolour the Windows caption buttons
-//   window.moveDesktop.setBadgeCount(n)     – unread count on the Dock / taskbar icon
+//   window.moveDesktop.setBadgeCount(n, { messages, notifications })
+//                                           – unread count on the Dock / taskbar icon;
+//                                             a rise in `messages` while the app is in
+//                                             the background nudges the icon
 //   window.moveDesktop.isFullscreen()       – whether the window is full screen
 //   window.moveDesktop.onFullscreenChange(fn)
 //                                           – fn(isFullscreen) on every change;
@@ -204,7 +207,10 @@ if (info && isAppHost(window.location.hostname)) {
     titleBarHeight: info.titleBarHeight,
     openExternal: (url) => ipcRenderer.invoke('move:open-external', String(url)),
     setTitleBarOverlay: (options) => ipcRenderer.invoke('move:set-titlebar-overlay', options || {}),
-    setBadgeCount: (count) => {
+    // `detail` ({ messages, notifications }) is optional: with it the shell
+    // can tell a new message from a new notification and nudge the icon only
+    // for messages (src/attention.js). Without it the total stands in.
+    setBadgeCount: (count, detail) => {
       const value = Number(count);
       const badge = Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
       let overlay = null;
@@ -216,7 +222,9 @@ if (info && isAppHost(window.location.hostname)) {
           // a stale number on the taskbar.
         }
       }
-      return ipcRenderer.invoke('move:set-badge-count', { count: badge, overlay });
+      const rawMessages = detail && typeof detail === 'object' ? Number(detail.messages) : NaN;
+      const messages = Number.isFinite(rawMessages) && rawMessages >= 0 ? Math.floor(rawMessages) : null;
+      return ipcRenderer.invoke('move:set-badge-count', { count: badge, overlay, messages });
     },
     isFullscreen: () => fullscreen,
     onFullscreenChange: (listener) => {
