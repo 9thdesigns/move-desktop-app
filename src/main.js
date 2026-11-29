@@ -33,6 +33,8 @@ const deepLinks = require('./deep-links');
 const updater = require('./updater');
 const menu = require('./menu');
 const badge = require('./badge');
+const attention = require('./attention');
+const settingsStore = require('./settings');
 const splash = require('./splash');
 const toasts = require('./toasts');
 const { SEARCH_PATH } = require('./shortcuts');
@@ -260,6 +262,8 @@ function attachWindow(win) {
   // Coming back to the window (Cmd-Tab, the Dock, a notification) should put
   // the keyboard straight into the page, not leave it with nothing focused.
   win.on('focus', () => {
+    // Stop a new-message flash on the taskbar (Windows) / urgency hint (Linux).
+    if (process.platform !== 'darwin') win.flashFrame(false);
     if (splashActive(win) || contents.isDestroyed() || contents.isDevToolsFocused()) return;
     contents.focus();
   });
@@ -276,6 +280,36 @@ function attachWindow(win) {
     clearReconnect(win);
     if (win === mainWindow) mainWindow = null;
   });
+}
+
+// The new-message nudge (src/attention.js). Built lazily: `app` must be
+// ready before userData can be read.
+let nudgeGate = null;
+let nudger = null;
+let shellSettings = null;
+
+function getSettings() {
+  if (!shellSettings) shellSettings = settingsStore.load({ app });
+  return shellSettings;
+}
+
+function maybeNudge(win, total, messages) {
+  if (!nudgeGate) nudgeGate = attention.createNudgeGate();
+  const fire = nudgeGate.observe({
+    total,
+    messages,
+    focused: Boolean(BrowserWindow.getFocusedWindow()),
+    enabled: getSettings().get('nudgeOnNewMessage') !== false,
+  });
+  if (!fire) return;
+  if (!nudger) {
+    nudger = attention.createNudger({
+      app,
+      nativeImage,
+      iconPath: path.join(__dirname, '..', 'build', 'icon.png'),
+    });
+  }
+  nudger.nudge(win && !win.isDestroyed() ? win : mainWindow);
 }
 
 function currentWindow() {
@@ -549,13 +583,15 @@ function registerIpc() {
   // is all the Dock needs. Both go through src/badge.js.
   ipcMain.handle('move:set-badge-count', (event, payload) => {
     if (!fromAppPage(event)) return false;
-    badge.apply({
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const count = badge.apply({
       app,
-      win: BrowserWindow.fromWebContents(event.sender),
+      win,
       nativeImage,
       count: payload && payload.count,
       overlayDataUrl: payload && payload.overlay,
     });
+    maybeNudge(win, count, payload && payload.messages);
     return true;
   });
 
@@ -611,6 +647,8 @@ function onReady() {
     openExternal,
     search: runSearch,
     checkForUpdates: () => updater.checkInteractively(),
+    nudgeEnabled: () => getSettings().get('nudgeOnNewMessage') !== false,
+    setNudgeEnabled: (value) => getSettings().set('nudgeOnNewMessage', Boolean(value)),
   });
   nativeTheme.on('updated', applySystemTheme);
 

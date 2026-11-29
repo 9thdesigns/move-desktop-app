@@ -18,6 +18,8 @@ directories:
 
 files:
   - src/**/*
+  # The Dock wiggle (src/attention.js) draws its frames from, and restores, this.
+  - build/icon.png
   - package.json
   - "!**/*.map"
 
