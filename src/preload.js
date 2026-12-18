@@ -233,6 +233,7 @@ if (info && isAppHost(window.location.hostname)) {
       return () => fullscreenListeners.delete(listener);
     },
     focusWindow: () => ipcRenderer.send('move:focus-window'),
+    reloadForWebUpdate: () => ipcRenderer.invoke('move:reload-for-web-update'),
   });
 }
 

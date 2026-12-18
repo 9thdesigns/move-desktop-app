@@ -401,9 +401,10 @@ app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
     const verdict = policy.classify(url);
     if (verdict.action === 'app') {
-      // A target="_blank" link on the site opens a second app window that
-      // shares the session, like a new tab would.
-      return { action: 'allow', overrideBrowserWindowOptions: windowOptions({ width: 1100, height: 760 }) };
+      // Phase 6 SPA: keep internal Move links in the same desktop window
+      // instead of spawning a second window.
+      if (!contents.isDestroyed()) contents.loadURL(url);
+      return { action: 'deny' };
     }
     if (verdict.action === 'external') openExternal(url);
     return { action: 'deny' };
@@ -557,6 +558,16 @@ function registerIpc() {
   ipcMain.on('move:focus-window', (event) => {
     if (!fromAppPage(event)) return;
     focusWindow(BrowserWindow.fromWebContents(event.sender));
+  });
+
+  // Phase 6 SPA: clear the HTTP cache and reload cleanly after a web deploy.
+  ipcMain.handle('move:reload-for-web-update', async (event) => {
+    if (!fromAppPage(event)) return false;
+    const wc = event.sender;
+    if (!wc || wc.isDestroyed()) return false;
+    try { await wc.session.clearCache(); } catch (_) {}
+    if (!wc.isDestroyed()) wc.reloadIgnoringCache();
+    return true;
   });
 
   // The page's network interface went away or came back: the offline banner.
