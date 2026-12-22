@@ -1,5 +1,12 @@
 # Move for desktop
 
+**[Move](https://m0ve.app)** puts event ticketing, RSVPs, shared calendars (Google, Apple, and Microsoft 365), and community Spaces on one timeline.
+This repository holds the desktop app for macOS and Windows.
+
+- **Free to start:** 2.5% platform fee per paid ticket plus standard payment processing, or $0 Move fee with Cash App/Venmo Honor System.
+- **Nonprofits & schools:** Verified 501(c)(3) nonprofits pay 0% Move platform fee on ticket sales; Move Pro is free for verified schools.
+- **Platforms:** Web, iOS, Android, macOS, and Windows — [Pricing](https://m0ve.app/money) · [Downloads](https://m0ve.app/downloads) · [Docs](https://docs.m0ve.app)
+
 A thin [Electron](https://www.electronjs.org/) shell that renders
 [https://m0ve.app](https://m0ve.app) in bundled Chromium — the same model as the
 Claude, Slack and Grok desktop apps. There is no product logic in here: it is a
